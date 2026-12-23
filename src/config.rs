@@ -108,6 +108,15 @@ pub struct NodeConfig {
     #[serde(default)]
     pub bootstrap: Vec<SocketAddr>,
 
+    /// Add the starting peers built into this program to
+    /// [`Self::bootstrap`], and check the peer ID of each. Default: true.
+    ///
+    /// They are used on the production network alone, whatever this says:
+    /// see [`uses_built_in`](crate::starting_peers::uses_built_in). When
+    /// false, the node dials exactly the peers in [`Self::bootstrap`].
+    #[serde(default = "default_builtin_bootstrap")]
+    pub builtin_bootstrap: bool,
+
     /// Network mode (production, testnet, or development).
     #[serde(default)]
     pub network_mode: NetworkMode,
@@ -757,6 +766,7 @@ impl Default for NodeConfig {
             ipv4_only: false,
             relay_serving: default_relay_serving(),
             bootstrap: Vec::new(),
+            builtin_bootstrap: default_builtin_bootstrap(),
             network_mode: NetworkMode::default(),
             testnet: TestnetConfig::default(),
             upgrade: UpgradeConfig::default(),
@@ -879,6 +889,11 @@ fn default_log_level() -> String {
 
 /// saorsa-core serves relays on every node that is not a client.
 const fn default_relay_serving() -> bool {
+    true
+}
+
+/// A production node knows its network's starting peers without a setting.
+const fn default_builtin_bootstrap() -> bool {
     true
 }
 
@@ -1064,7 +1079,9 @@ impl BootstrapPeersConfig {
 ///
 /// Empty in this fork. Upstream lists Autonomi's own testnet bootstrap nodes here,
 /// so a node started without `bootstrap` would join Autonomi's testnet instead of
-/// ours. Every node must name our bootstrap peers explicitly.
+/// ours. A node of a test network names its peers explicitly: the starting peers
+/// built into this program are for the production network alone
+/// ([`starting_peers`](crate::starting_peers)).
 fn default_testnet_bootstrap() -> Vec<SocketAddr> {
     Vec::new()
 }
@@ -1175,6 +1192,15 @@ rewards_address = "0x0000000000000000000000000000000000000001"
         assert!(absent.relay_serving);
         let off: NodeConfig = toml::from_str("relay_serving = false").unwrap();
         assert!(!off.relay_serving);
+    }
+
+    #[test]
+    fn the_built_in_starting_peers_are_on_unless_the_file_turns_them_off() {
+        assert!(NodeConfig::default().builtin_bootstrap);
+        let absent: NodeConfig = toml::from_str("").unwrap();
+        assert!(absent.builtin_bootstrap);
+        let off: NodeConfig = toml::from_str("builtin_bootstrap = false").unwrap();
+        assert!(!off.builtin_bootstrap);
     }
 
     #[test]

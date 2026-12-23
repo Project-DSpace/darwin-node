@@ -843,13 +843,17 @@ fresh
 edit "${LATEST}" 'changes=$(git diff --stat "$released" "$COMMIT" -- "${paths[@]}")' 'changes=""'
 expect "the node's changes left out of the summary" "${CHANGES}"
 
-NODE_PATHS='paths=(src vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)'
+NODE_PATHS='paths=(src resources vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)'
 fresh
-edit "${LATEST}" "${NODE_PATHS}" 'paths=(src Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)'
+edit "${LATEST}" "${NODE_PATHS}" 'paths=(src resources Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)'
 expect "the vendored crates left out of the node's code" "${CHANGES}"
 
 fresh
-edit "${LATEST}" "${NODE_PATHS}" 'paths=(src vendor Cargo.toml Cargo.lock build.rs)'
+edit "${LATEST}" "${NODE_PATHS}" 'paths=(src vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)'
+expect "the starting peers left out of the node's code" "${CHANGES}"
+
+fresh
+edit "${LATEST}" "${NODE_PATHS}" 'paths=(src resources vendor Cargo.toml Cargo.lock build.rs)'
 expect "the toolchain's files left out of the node's code" "${CHANGES}"
 
 fresh
@@ -1478,9 +1482,14 @@ expect "the vendored ant-listings compared with itself" \
     "build.yml's notices job must keep its step 'Check the vendored ant-listings'"
 
 fresh
-edit "${BUILD}" 'patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/peer_record.rs"' \
+edit "${BUILD}" 'patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/network.rs src/peer_record.rs"' \
     'patched="src/client_routing.rs"'
 expect "the vendored saorsa-core checked for one patched file" \
+    "build.yml's notices job must keep its step 'Check the vendored saorsa-core'"
+
+fresh
+edit "${BUILD}" ' src/network.rs src/peer_record.rs"' ' src/peer_record.rs"'
+expect "the vendored saorsa-core checked without network.rs" \
     "build.yml's notices job must keep its step 'Check the vendored saorsa-core'"
 
 fresh
@@ -1824,6 +1833,7 @@ source=$(commit_on "${tag}" src/lib.rs "fn main() { run() }")
 source_readme=$(commit_on "${source}" README.md "A node.")
 other_source=$(commit_on "${tag}" src/lib.rs "fn main() { stop() }")
 vendored=$(commit_on "${tag}" vendor/ant-protocol/src/lib.rs "pub fn g() {}")
+starting_peers=$(commit_on "${tag}" resources/bootstrap_peers.toml "quic = []")
 manifest=$(commit_on "${tag}" Cargo.toml "[package] # changed")
 lockfile=$(commit_on "${tag}" Cargo.lock "version = 4")
 build_script=$(commit_on "${tag}" build.rs "fn main() { println!() }")
@@ -1837,6 +1847,7 @@ code_reads "a change to the README alone" unchanged "${tag}" "${readme}"
 code_reads "a change to the image's files alone" unchanged "${tag}" "${image}"
 code_reads "a change to src" changed "${tag}" "${source}"
 code_reads "a change to a vendored crate" changed "${tag}" "${vendored}"
+code_reads "a change to the starting peers" changed "${tag}" "${starting_peers}"
 code_reads "a change to Cargo.toml" changed "${tag}" "${manifest}"
 code_reads "a change to Cargo.lock" changed "${tag}" "${lockfile}"
 code_reads "a change to build.rs" changed "${tag}" "${build_script}"

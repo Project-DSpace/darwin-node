@@ -167,6 +167,11 @@ async fn main() -> color_eyre::Result<()> {
                 "Bootstrap peers loaded from discovered config"
             );
         }
+        BootstrapSource::None if ant_node::starting_peers::uses_built_in(&config) => {
+            ant_node::logging::info!(
+                "No bootstrap peers configured: the node dials the starting peers built into it"
+            );
+        }
         BootstrapSource::None => {
             ant_node::logging::warn!(
                 "No bootstrap peers configured — node will not be able to join an existing network"

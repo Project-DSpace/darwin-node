@@ -100,15 +100,19 @@ if $ordofi_other; then
         "it alone, with no fallback. Delete RPC_URL and RPC_URLS to use the image's RPCs."
 fi
 read -ra bootstrap <<<"$BOOTSTRAP_PEERS"
-# ANT_RELAY_SERVING reaches every node as it is: false turns relay serving
-# off, true or unset leaves the node's default (on). Empty or only spaces
-# counts as unset, since nodes refuse it.
-relay_serving=${ANT_RELAY_SERVING:-}
-if [[ -z "${relay_serving//[[:space:]]/}" ]]; then
-    unset ANT_RELAY_SERVING
-elif [[ "$relay_serving" != true && "$relay_serving" != false ]]; then
-    fail "ANT_RELAY_SERVING must be true or false"
-fi
+# Two switches reach every node as they are: ANT_RELAY_SERVING=false turns
+# relay serving off, and with ANT_BUILTIN_BOOTSTRAP=false a node dials only
+# BOOTSTRAP_PEERS to join, not the starting peers built into it. true or unset
+# leaves the node's default (on). Empty or only spaces counts as unset, since
+# nodes refuse it.
+for name in ANT_RELAY_SERVING ANT_BUILTIN_BOOTSTRAP; do
+    value=${!name:-}
+    if [[ -z "${value//[[:space:]]/}" ]]; then
+        unset "$name"
+    elif [[ "$value" != true && "$value" != false ]]; then
+        fail "$name must be true or false"
+    fi
+done
 
 # An operator's own node config file, mounted read-only at $NODE_CONFIG,
 # reaches every node in ANT_CONFIG (the node's --config). Any browser limit in

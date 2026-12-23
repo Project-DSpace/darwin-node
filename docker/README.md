@@ -63,7 +63,8 @@ Running 2 node(s) on UDP ports 10000-10001; browser access: UDP 11000-11001; sto
 ```
 
 then each node as `● Running`, then the node logs, including
-`[node-1] … Successfully connected to 3 bootstrap peers` (or fewer).
+`[node-1] … Successfully connected to 18 bootstrap peers` (or fewer: see
+[Starting peers](#starting-peers)).
 
 - With UPnP, each node logs `upnp: gateway mapping active`. If you left the
   storage ports to UPnP and none does, forward them by hand.
@@ -232,6 +233,32 @@ In the folder with `docker-compose.yml`:
   node's data, the line says so, and the folder is set aside in
   `unregistered/` ([Set-aside folders](#day-to-day)). `nodes clear-evicted`
   does nothing any more.
+
+## Starting peers
+
+At its start each node dials the starting peers, to join the network. The image
+passes two of them in `BOOTSTRAP_PEERS`, and each node adds the ones built into
+it, by address and by host name
+([bootstrap_peers.toml](../resources/bootstrap_peers.toml)). The node refuses a
+built-in peer that answers with another peer ID than the one listed. Each node
+logs what it uses, for example `Starting peers: 2 configured, 12 built in, 10 of
+10 names gave an address; 18 in all`. A name with no answer is left out, and the
+node dials the rest.
+
+No setting is necessary for this. To use only the addresses in
+`BOOTSTRAP_PEERS`, for example on a network of your own, add
+`ANT_BUILTIN_BOOTSTRAP: "false"` under `environment:` and run
+`docker compose up -d`.
+
+**Replace an image of 0.21.0+ds.1 to ds.6.** The nodes' own updates replace the
+node program, not the image's settings, and with those settings the built-in
+starting peers are off. The images of ds.1 to ds.6 run the nodes in testnet
+mode, and those of ds.1 to ds.5 also have another token and payment vault. To
+check, run `docker exec storage-node printenv ANT_NETWORK_MODE`: if it prints
+`testnet`, run `docker compose pull`, then `docker compose up -d`. If your
+compose file names an image other than `:latest`, or sets `ANT_NETWORK_MODE`,
+`BOOTSTRAP_PEERS` or a token or vault, take the present
+[docker-compose.yml](docker-compose.yml) first and put your own settings in it.
 
 ## Relaying
 

@@ -819,7 +819,7 @@ else
     holds "${version_step}" "latest.yml's checks job must refuse, unless the run is a withdrawal, any change since the node's release to what the node is built from, unless node_code is that change's fingerprint, and list the changes in the summary" \
         'released=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)' \
         'refuse: if [[ ! "$released" =~ ^[0-9a-f]{40}$ ]]; then' \
-        'paths=(src vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)' \
+        'paths=(src resources vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)' \
         'for path in "${paths[@]}"; do' \
         'echo "$path $(git rev-parse -q --verify "$1:$path" || echo none)"' \
         'changes=$(git diff --stat "$released" "$COMMIT" -- "${paths[@]}")' \
@@ -1212,9 +1212,9 @@ else
         'actual=$(git rev-parse "HEAD:$path")' \
         'refuse: if [[ -z "$recorded" || "$actual" != "$recorded" ]]; then'
     holds "$(step "Check the vendored saorsa-core" "${notices}")" \
-        "build.yml's notices job must keep its step 'Check the vendored saorsa-core', which compares vendor/saorsa-core's four patched files and the rest of the copy with the git objects and the hash its VENDORED.md records" \
+        "build.yml's notices job must keep its step 'Check the vendored saorsa-core', which compares vendor/saorsa-core's five patched files and the rest of the copy with the git objects and the hash its VENDORED.md records" \
         'dir=vendor/saorsa-core' \
-        'patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/peer_record.rs"' \
+        'patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/network.rs src/peer_record.rs"' \
         'for file in $patched; do' \
         'recorded=$(sed -n "s|^- $file blob: \([0-9a-f]\{40\}\)\$|\1|p" $dir/VENDORED.md)' \
         'refuse: if [[ -z "$2" || "$3" != "$2" ]]; then' \

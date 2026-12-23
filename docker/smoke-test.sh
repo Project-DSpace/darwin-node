@@ -9,7 +9,7 @@
 #   docker/smoke-test.sh <image>
 #
 # Checks: the image is set for the Darwin network (DARWIN's token and vault,
-# Robinhood Chain's RPC, the bootstrap servers, production mode, IPv4 only)
+# Robinhood Chain's RPC, the starting peers, production mode, IPv4 only)
 # and its node's bootstrap file names no peers; its node manager is
 # darwin-nodes, built from the darwin-client commit docker/manager-revision
 # pins, with its licences and notices, and Autonomi's `ant` is gone; nodes
@@ -44,7 +44,9 @@
 # each pointed out;
 # ANT_RELAY_SERVING=false reaches every node and switches its relay server
 # off, while nodes without it keep serving; and an ANT_RELAY_SERVING other
-# than true or false is refused, an empty one ignored.
+# than true or false is refused, an empty one ignored;
+# ANT_BUILTIN_BOOTSTRAP=false reaches every node, so none dials the starting
+# peers built into it.
 set -euo pipefail
 
 IMAGE=${1:?usage: smoke-test.sh <image>}
@@ -53,8 +55,10 @@ IP=$(hostname -I | awk '{print $1}')
 WALLET=0x000000000000000000000000000000000000dEaD   # test nodes earn nothing
 # Testnet mode: the image defaults to production mode, whose routing tables
 # take at most 2 nodes from one IP into each bucket, and every test node here
-# runs on this one machine.
-COMMON=(--network host --stop-timeout 120 -e ANT_NETWORK_MODE=testnet -e REWARDS_ADDRESS=$WALLET -e PUID=$(id -u) -e PGID=$(id -g))
+# runs on this one machine. The starting peers built into a node, which are the
+# live network's, are off in testnet mode, and switched off here as well for the
+# container that runs in production mode.
+COMMON=(--network host --stop-timeout 120 -e ANT_NETWORK_MODE=testnet -e ANT_BUILTIN_BOOTSTRAP=false -e REWARDS_ADDRESS=$WALLET -e PUID=$(id -u) -e PGID=$(id -g))
 # The image of release 0.23.0+ds.15, the last release whose image ran
 # Autonomi's node manager, `ant` 0.3.9, which evicted nodes on a nearly full
 # disk: the image installs move to this one from.
@@ -123,7 +127,7 @@ marked_folders() { sudo sh -c "cat $1/nodes/node-*/smoke-kept 2>/dev/null" | gre
 TOKEN=0x511f76a3de41f000ec11ea4fd212fb3587c6cef3
 VAULT=0xe0f627986c0438de0e314b644f3c8aa21d3f4f6b
 VAULT_DEPLOYED=81897121
-SERVERS="142.93.32.90:10000 165.22.193.90:10000 142.93.96.232:10000"
+SERVERS="169.58.220.66:10000 94.72.103.225:10000"
 # The line each node logs as it starts: the token and vault it is paid
 # through, and its RPC's host alone, since an RPC URL can carry an API key.
 # Addresses are checksummed there, so compared ignoring case.
@@ -183,6 +187,8 @@ run_smoke 3
 wait_for smoke 'Running 3 node' 1 60 || fail "smoke container did not start 3 nodes"
 wait_for smoke '\[node-[0-9]+\].*Successfully connected to [1-9]' 3 || fail "nodes did not join the seed"
 logs_payments smoke 3 || fail "not every node named DARWIN's token and vault and its RPC's host alone"
+wait_for smoke '\[node-[0-9]+\].*Starting peers: 1 configured; the built-in list is off: ANT_BUILTIN_BOOTSTRAP is false' 3 \
+    || fail "ANT_BUILTIN_BOOTSTRAP=false did not reach all 3 nodes"
 # The node's own line, then saorsa-transport's from the relay server itself.
 wait_for smoke '\[node-[0-9]+\].*Relay serving is off' 3 || fail "ANT_RELAY_SERVING=false did not reach all 3 nodes"
 wait_for smoke '\[node-[0-9]+\].*Relay serving disabled' 3 || fail "the nodes' relay servers were not switched off"

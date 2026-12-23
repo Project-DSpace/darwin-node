@@ -10,8 +10,8 @@
 # router, same numbers outside and inside, unless your router has UPnP on.
 # With 2 nodes that is 10000-10001 and 11000-11001.
 #
-# The image sets the network itself: production mode, the 3 bootstrap servers
-# and Robinhood Chain RPCs. See docker/README.md in the darwin-node repository.
+# The image sets the network itself: production mode, the starting peers and
+# Robinhood Chain RPCs. See docker/README.md in the darwin-node repository.
 
 name: storage-node
 

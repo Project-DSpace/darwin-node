@@ -25,7 +25,7 @@ never ran.
   [Join the Network](#join-the-network)). `tests/darwin_network.rs` checks
   that the image sets DARWIN's token and vault, the block that vault was
   deployed in (which the binary has built in for them), Robinhood Chain's RPC,
-  the bootstrap servers and production mode, and that the binary reads every
+  the starting peers and production mode, and that the binary reads every
   `ANT_*` variable the image sets, but for those it lists as given before
   the node reads them (the image marker, `ANT_IMAGE_VERSION`, which nodes
   ignore until then); tests in `src/bin/ant-node/cli.rs` check
@@ -485,9 +485,25 @@ never ran.
   `scripts/test_e2e_listings.sh` runs darwin-client against a local devnet
   of these nodes: weekly in the Test workflow, against its main branch, and
   by hand.
-- **No bootstrap peers ship with the binary.** `config/bootstrap_peers.toml`
+- **Darwin's starting peers are built in, each with its peer ID** (after
+  ds.23). `resources/bootstrap_peers.toml` lists nodes by address and by host
+  name, and a node adds them to the peers it is given with `--bootstrap`. It
+  looks up the names once as it starts, for 3 seconds at most, and leaves out
+  a name with no public IPv4 address. A starting peer with a peer ID is
+  accepted only when the peer that answers proves that ID, at the start and
+  when a node that lost every connection dials again, so an address that
+  passes to somebody else is refused (a patch to the vendored `saorsa-core`,
+  tested in `tests/starting_peer_identity.rs`). Upstream dials a starting
+  peer without that check. The images of ds.7 to ds.23 pass three bare
+  addresses; a node dials those with the peer IDs in
+  `resources/image_bootstrap_peer_ids.toml`. Both lists apply only in network
+  mode production, with DARWIN's token and vault, and
+  `ANT_BUILTIN_BOOTSTRAP=false` turns them off; in every other case a node
+  dials exactly the peers it is given, so a test network never dials Darwin
+  (`src/starting_peers.rs`). `tests/starting_peers.rs` pins the entries.
+- **The shipped bootstrap peers file is empty.** `config/bootstrap_peers.toml`
   is empty on purpose, so an unconfigured node can't join upstream's network.
-  The image passes Darwin's bootstrap servers itself. From ds.13 the binary
+  The image passes two of Darwin's starting peers itself. From ds.13 the binary
   reads a bootstrap peers file only from `$ANT_BOOTSTRAP_PEERS_PATH` or beside
   itself, not from the `ant` folders it shares with upstream's programs (see
   [Bootstrap Peers File](#bootstrap-peers-file)). `tests/fork_pins.rs`
@@ -587,7 +603,7 @@ never ran.
   commit, as in every release image, checked only by the version it
   reports, so node code changed since that release's tag without a version
   bump would ship under its version. So, unless the run is a withdrawal,
-  any change since the tag to what the node is built from (`src`,
+  any change since the tag to what the node is built from (`src`, `resources`,
   `vendor`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `rust-toolchain`,
   `rust-toolchain.toml` and `.cargo`) is refused unless `node_code` is the
   fingerprint the refusal prints: a SHA-256 of each of those paths' git
@@ -684,7 +700,8 @@ never ran.
   payment proofs (tag `0x03`, settlement version 3); `vendor/webrtc` is webrtc
   0.14.0, whose `RTCDtlsTransport::stop()` cancels a DTLS handshake still
   in progress; `vendor/saorsa-core` is saorsa-core 0.30.0, which dials a
-  verified direct address before a relay; `vendor/saorsa-transport` is
+  verified direct address before a relay and checks a starting peer's peer
+  ID; `vendor/saorsa-transport` is
   saorsa-transport 0.39.0, which answers a peer reconnecting after a relay
   closed; and `vendor/ant-listings` is darwin-listings 0.4.0 on ant-protocol
   6.0.0, unchanged otherwise:
@@ -1729,25 +1746,24 @@ cargo build --release
 
 ### Join the Network
 
-On first startup, the node needs bootstrap peers to join the network.
-Upstream ships its own network's peers in `bootstrap_peers.toml` next to the binary;
-in this fork that file is empty, so pass Darwin's peers yourself, along with
-the Robinhood Chain payment settings (the binary otherwise checks payments on
-Arbitrum One). Set a fixed `--port` as well: the default, 0, picks a random
-port, which a node behind a router can't have forwarded (UDP):
+The binary has Darwin's starting peers built in ([Starting Peers](#starting-peers)),
+and uses them once it has Darwin's payment settings on Robinhood Chain (it
+otherwise checks payments on Arbitrum One). Set a fixed `--port` as well: the
+default, 0, picks a random port, which a node behind a router can't have
+forwarded (UDP):
 
 ```bash
 ./target/release/ant-node \
     --rewards-address 0xYOUR_WALLET_ADDRESS \
     --port 10000 \
     --ipv4-only \
-    --bootstrap "142.93.32.90:10000" \
-    --bootstrap "165.22.193.90:10000" \
-    --bootstrap "142.93.96.232:10000" \
     --evm-rpc-url https://rpc.mainnet.chain.robinhood.com \
     --evm-payment-token 0x511f76A3De41F000EC11EA4fD212fb3587c6cef3 \
     --evm-payment-vault 0xE0f627986c0438De0E314B644f3C8aA21D3f4f6B
 ```
+
+To dial peers of your choice first, add them with `--bootstrap`, for example
+`--bootstrap "169.58.220.66:10000"`.
 
 The Docker image does all of this for you ([docker/README.md](docker/README.md)).
 
@@ -1789,6 +1805,11 @@ Options:
     --bootstrap <ADDR>
         Bootstrap peer socket addresses (can be specified multiple times)
         Example: 1.2.3.4:10000
+
+    --builtin-bootstrap <BOOL>
+        Add the starting peers built into the binary, on the production
+        network only: true or false
+        [default: true]
 
     --upgrade-channel <CHANNEL>
         Release channel: stable, beta
@@ -1843,12 +1864,43 @@ Configuration sources (highest to lowest priority):
 3. **Configuration file** (`--config path/to/config.toml`)
 4. **Bootstrap peers file** (auto-discovered `bootstrap_peers.toml`)
 
+### Starting Peers
+
+The starting peers are the nodes a node dials first, to join. A node on the
+production network dials, in this order:
+
+1. The peers you configure ([Bootstrap Peers File](#bootstrap-peers-file) has
+   the precedence of the sources).
+2. The peers built into the binary from
+   [resources/bootstrap_peers.toml](resources/bootstrap_peers.toml): nodes by
+   host name and nodes by address, by turns.
+
+Each address is dialled once. Every built-in peer has a peer ID, and the node
+refuses a peer that answers with another. A host name whose answer is the
+address of a different built-in peer is left out. A configured `ip:port`
+address that a built-in peer has, or that an image up to ds.23's passes, is
+dialled with the peer ID built in for it; any other configured address is
+dialled without that check.
+
+The built-in peers are used only when all three of these are true. In every
+other case the node dials exactly the configured peers.
+
+- The network mode is `production` (the default).
+- The payment token and vault are Darwin's ([Join the Network](#join-the-network)).
+- `--builtin-bootstrap` (`ANT_BUILTIN_BOOTSTRAP`, or `builtin_bootstrap` in a
+  config file) is not `false`.
+
+At its start the node logs how many peers were configured, how many are built
+in and how many host names gave an address (`Starting peers: ...`).
+
 ### Bootstrap Peers File
 
 The `bootstrap_peers.toml` file provides initial peers for joining the network.
 It is shipped alongside the binary in release archives and auto-discovered on startup
 when no `--bootstrap` CLI argument is provided. In this fork the shipped file
-is empty (`peers = []`); pass peers with `--bootstrap` or `ANT_BOOTSTRAP`.
+is empty (`peers = []`): Darwin's peers are built into the binary instead
+([Starting Peers](#starting-peers)), and `--bootstrap` or `ANT_BOOTSTRAP` adds
+others.
 
 **Format:**
 ```toml
@@ -1876,7 +1928,8 @@ network's bootstrap peers to the first, so a node started there without
 1. `--bootstrap` CLI argument or `ANT_BOOTSTRAP` env var
 2. `bootstrap = [...]` in a `--config` file
 3. Auto-discovered `bootstrap_peers.toml`
-4. Empty (node cannot join an existing network)
+4. Empty (the node dials the built-in [starting peers](#starting-peers) alone;
+   where those are off, it cannot join an existing network)
 
 ### Environment Variables
 
@@ -1887,6 +1940,7 @@ export ANT_UPGRADE_CHANNEL=stable
 export ANT_NETWORK_MODE=production
 export ANT_IPV4_ONLY=true
 export ANT_RELAY_SERVING=true   # the default; false refuses relay sessions
+export ANT_BUILTIN_BOOTSTRAP=true   # the default; false dials only the peers you configure
 export ANT_REWARDS_ADDRESS=0xYOUR_WALLET_ADDRESS
 export ANT_EVM_RPC_URL=https://rpc.mainnet.chain.robinhood.com
 export ANT_EVM_PAYMENT_TOKEN=0x511f76A3De41F000EC11EA4fD212fb3587c6cef3

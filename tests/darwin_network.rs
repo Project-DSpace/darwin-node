@@ -2,7 +2,7 @@
 //! packages.
 //!
 //! The image (docker/Dockerfile) sets the payment token and vault, the RPCs,
-//! the bootstrap servers and the network mode, and docker/entrypoint.sh hands
+//! the starting peers and the network mode, and docker/entrypoint.sh hands
 //! them to every node in `ANT_*` variables. The binary reads those variables
 //! only by name, so a name that changed in a merge would leave nodes on
 //! upstream's defaults (Arbitrum One, Autonomi's contracts) with nothing
@@ -26,12 +26,8 @@ const DARWIN_VAULT: &str = "0xE0f627986c0438De0E314B644f3C8aA21D3f4f6B";
 const DARWIN_VAULT_DEPLOYED: &str = "81897121";
 /// Robinhood Chain's own public RPC.
 const ROBINHOOD_RPC: &str = "https://rpc.mainnet.chain.robinhood.com";
-/// The network's three bootstrap servers.
-const BOOTSTRAP_PEERS: [&str; 3] = [
-    "142.93.32.90:10000",
-    "165.22.193.90:10000",
-    "142.93.96.232:10000",
-];
+/// The two starting peers the image passes. The node has the rest built in.
+const BOOTSTRAP_PEERS: [&str; 2] = ["169.58.220.66:10000", "94.72.103.225:10000"];
 
 fn repo_text(path: &str) -> String {
     let full = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
@@ -173,8 +169,17 @@ fn the_image_runs_the_darwin_network() {
     assert!(rpcs.contains(&ROBINHOOD_RPC), "RPC_URLS={rpcs:?}");
     let peers: Vec<&str> = get("BOOTSTRAP_PEERS").split_whitespace().collect();
     assert_eq!(peers, BOOTSTRAP_PEERS);
+    // Each is a built-in starting peer too, so a node dials it with the peer
+    // ID it has built in for that address.
+    let built_in = ant_node::starting_peers::BuiltInPeers::load().unwrap().quic;
     for peer in &peers {
-        assert!(peer.parse::<SocketAddr>().is_ok(), "{peer}");
+        let address: SocketAddr = peer.parse().unwrap_or_else(|e| panic!("{peer}: {e}"));
+        assert!(
+            built_in
+                .iter()
+                .any(|known| known.socket_addr() == Some(address)),
+            "{peer} is not in resources/bootstrap_peers.toml"
+        );
     }
     assert_eq!(get("ANT_NETWORK_MODE"), "production");
     assert_eq!(get("IPV4_ONLY"), "true");

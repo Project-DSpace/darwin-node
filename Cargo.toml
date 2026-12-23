@@ -287,8 +287,9 @@ ant-protocol = { path = "vendor/ant-protocol" }
 # Closing a browser session cancels a DTLS handshake still in progress
 # (vendor/webrtc/VENDORED.md).
 webrtc = { path = "vendor/webrtc" }
-# A verified direct address is dialled before a relay
-# (vendor/saorsa-core/VENDORED.md).
+# A verified direct address is dialled before a relay, a peer's newer signed
+# address record clears its dial failures, and a starting peer with a peer ID is
+# accepted only when it proves that ID (vendor/saorsa-core/VENDORED.md).
 saorsa-core = { path = "vendor/saorsa-core" }
 # A peer reconnecting after a relay closed is answered again
 # (vendor/saorsa-transport/VENDORED.md).

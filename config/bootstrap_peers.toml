@@ -1,9 +1,9 @@
 # Bootstrap Peers
 #
 # Empty in this fork. Upstream ships Autonomi's production bootstrap peers here,
-# and nodes load this file when no --bootstrap argument is given, so a node left
-# unconfigured would join Autonomi's network instead of Darwin. Our nodes always
-# pass their bootstrap peers explicitly, through --bootstrap or their config file.
+# and a node loads this file when no --bootstrap argument is given. The starting
+# peers of Darwin are built into the binary (resources/bootstrap_peers.toml in the
+# darwin-node repository). Peers listed here are dialled before them.
 #
 # Format: "ip:port" socket addresses.
 # Port range for ant-node: 10000-10999.

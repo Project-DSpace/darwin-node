@@ -64,6 +64,15 @@ pub struct Cli {
     #[arg(long, short, env = "ANT_BOOTSTRAP")]
     pub bootstrap: Vec<SocketAddr>,
 
+    /// Add the starting peers built into this program: true or false.
+    /// They are added after the `--bootstrap` peers, and only on the
+    /// production network: network mode production, paid in the production
+    /// network's token through its vault. With false, the node dials
+    /// exactly the `--bootstrap` peers. Overrides `builtin_bootstrap` in a
+    /// config file. When neither sets it, they are added.
+    #[arg(long, env = "ANT_BUILTIN_BOOTSTRAP", value_name = "BOOL")]
+    pub builtin_bootstrap: Option<bool>,
+
     /// Release channel for upgrades.
     #[arg(
         long,
@@ -269,6 +278,9 @@ impl Cli {
     /// 3. A `bootstrap_peers.toml` at `$ANT_BOOTSTRAP_PEERS_PATH` or beside the binary
     /// 4. Empty list
     ///
+    /// The starting peers built into the program are not in the list: the
+    /// node adds them as it is built (`ant_node::starting_peers`).
+    ///
     /// # Errors
     ///
     /// Returns an error if a config file is specified but cannot be loaded.
@@ -293,6 +305,9 @@ impl Cli {
         config.ipv4_only = self.ipv4_only;
         if let Some(relay_serving) = self.relay_serving {
             config.relay_serving = relay_serving;
+        }
+        if let Some(builtin_bootstrap) = self.builtin_bootstrap {
+            config.builtin_bootstrap = builtin_bootstrap;
         }
         if let Some(bind) = self.webrtc_direct_bind {
             config.webrtc_direct.enabled = true;
@@ -563,6 +578,47 @@ mod tests {
             "--relay-serving",
             "true"
         ])?);
+        Ok(())
+    }
+
+    const BUILTIN_BOOTSTRAP_ENV: &str = "ANT_BUILTIN_BOOTSTRAP";
+
+    fn builtin_bootstrap(args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
+        let cli = Cli::try_parse_from(std::iter::once("ant-node").chain(args.iter().copied()))?;
+        let (config, _) = cli.into_config()?;
+        Ok(config.builtin_bootstrap)
+    }
+
+    /// The built-in starting peers are on by default; a config file, then the
+    /// variable, then the flag turn them off or on. Serial, as the tests of
+    /// `ANT_RELAY_SERVING` are.
+    #[test]
+    #[serial_test::serial]
+    fn the_built_in_starting_peers_are_set_by_file_variable_and_flag(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        std::env::remove_var(BUILTIN_BOOTSTRAP_ENV);
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "builtin_bootstrap = false\n")?;
+        let path = path.to_str().ok_or("temp path is not UTF-8")?;
+
+        assert!(builtin_bootstrap(&[])?);
+        assert!(!builtin_bootstrap(&["--builtin-bootstrap", "false"])?);
+        assert!(!builtin_bootstrap(&["--config", path])?);
+        assert!(builtin_bootstrap(&[
+            "--config",
+            path,
+            "--builtin-bootstrap",
+            "true"
+        ])?);
+        assert!(builtin_bootstrap(&["--builtin-bootstrap", "no"]).is_err());
+
+        std::env::set_var(BUILTIN_BOOTSTRAP_ENV, "false");
+        let from_env = builtin_bootstrap(&[]);
+        let flag_over_env = builtin_bootstrap(&["--builtin-bootstrap", "true"]);
+        std::env::remove_var(BUILTIN_BOOTSTRAP_ENV);
+        assert!(!from_env?, "ANT_BUILTIN_BOOTSTRAP=false must turn them off");
+        assert!(flag_over_env?, "the flag must override the variable");
         Ok(())
     }
 

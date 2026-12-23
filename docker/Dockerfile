@@ -34,7 +34,8 @@ RUN echo "$IMAGE_VERSION" | grep -qxE '[0-9a-f]{40}' \
 
 # Our network, set the way our servers run it: production mode (each node's
 # routing table takes at most 2 nodes from one IP in each bucket and among the
-# 20 nearest), IPv4 only, the 3 bootstrap servers,
+# 20 nearest), IPv4 only, 2 starting peers (BOOTSTRAP_PEERS), to which each node
+# adds the starting peers built into it unless ANT_BUILTIN_BOOTSTRAP is false,
 # and Robinhood Chain's own RPC (RPCs listed in RPC_URLS are shared out over
 # the nodes). Operators set
 # REWARDS_ADDRESS, NODE_COUNT and usually BROWSER_PORT_START; servers also set
@@ -49,7 +50,7 @@ ENV ANT_NETWORK_MODE=production \
     ANT_EVM_PAYMENT_TOKEN=0x511f76a3de41f000ec11ea4fd212fb3587c6cef3 \
     ANT_EVM_PAYMENT_VAULT=0xE0f627986c0438De0E314B644f3C8aA21D3f4f6B \
     ANT_EVM_PAYMENT_VAULT_DEPLOYMENT_BLOCK=81897121 \
-    BOOTSTRAP_PEERS="142.93.32.90:10000 165.22.193.90:10000 142.93.96.232:10000" \
+    BOOTSTRAP_PEERS="169.58.220.66:10000 94.72.103.225:10000" \
     RPC_URL="" \
     RPC_URLS="https://rpc.mainnet.chain.robinhood.com" \
     NODE_COUNT=1 \

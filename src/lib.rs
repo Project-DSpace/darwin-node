@@ -61,6 +61,7 @@ pub mod payment;
 pub mod pointer;
 pub mod replication;
 pub mod request_queue;
+pub mod starting_peers;
 pub mod storage;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod test_seams;

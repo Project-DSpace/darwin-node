@@ -17,6 +17,7 @@ use crate::replication::config::ReplicationConfig;
 use crate::replication::fresh::FreshWriteEvent;
 use crate::replication::ReplicationEngine;
 use crate::request_queue::{self, QueuedRequest, RequestQueue, Turn, MAX_QUEUED_REQUESTS};
+use crate::starting_peers;
 use crate::storage::legacy_artifacts;
 use crate::storage::traffic as storage_traffic;
 use crate::storage::MIB;
@@ -235,6 +236,9 @@ impl NodeBuilder {
         // matches the pub_key embedded in payment quotes.
         core_config.node_identity = Some(Arc::clone(&identity));
         debug!("Core config: {:?}", core_config);
+        // Set after that line, which would show addresses beside peer IDs.
+        core_config.bootstrap_peers =
+            starting_peers::for_node(&self.config, identity.peer_id()).await?;
 
         // Initialize saorsa-core's P2PNode
         let p2p_node = P2PNode::new(core_config)
@@ -419,7 +423,8 @@ impl NodeBuilder {
         );
     }
 
-    /// Build the saorsa-core `NodeConfig` from our config.
+    /// Build the saorsa-core `NodeConfig` from our config, without the peers to
+    /// dial at start, which [`starting_peers::for_node`] gives.
     fn build_core_config(config: &NodeConfig) -> Result<CoreNodeConfig> {
         let local = matches!(config.network_mode, NetworkMode::Development);
 
@@ -430,13 +435,6 @@ impl NodeBuilder {
             .max_message_size(config.max_message_size)
             .build()
             .map_err(|e| Error::Config(format!("Failed to create core config: {e}")))?;
-
-        // Add bootstrap peers.
-        core_config.bootstrap_peers = config
-            .bootstrap
-            .iter()
-            .map(|addr| MultiAddr::quic(*addr))
-            .collect();
 
         // Propagate network-mode tuning into saorsa-core where supported.
         match config.network_mode {

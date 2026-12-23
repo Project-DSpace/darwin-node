@@ -100,15 +100,15 @@ jobs:
           done
 
       # vendor/saorsa-core is saorsa-core 0.30.0 from crates.io with only the
-      # dial order changed and a peer's newer signed address record clearing
-      # its addresses' dial failures (vendor/saorsa-core/VENDORED.md): the four
-      # patched files and the rest of the copy are the git objects that file
-      # records.
+      # dial order changed, a peer's newer signed address record clearing its
+      # addresses' dial failures, and the identity of a configured bootstrap
+      # peer checked (vendor/saorsa-core/VENDORED.md): the five patched files
+      # and the rest of the copy are the git objects that file records.
       - name: Check the vendored saorsa-core
         shell: bash
         run: |
           dir=vendor/saorsa-core
-          patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/peer_record.rs"
+          patched="src/client_routing.rs src/dht/core_engine.rs src/dht_network_manager.rs src/network.rs src/peer_record.rs"
           fail=0
           check() {
             if [[ -z "$2" || "$3" != "$2" ]]; then

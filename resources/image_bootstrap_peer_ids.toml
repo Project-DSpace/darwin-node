@@ -1,0 +1,13 @@
+# The peer IDs behind the three addresses that node images up to
+# 0.24.0+ds.23 pass in BOOTSTRAP_PEERS. Those images pass bare addresses, and a
+# bare address is dialled without a check of who answers. When a configured bare
+# address is in this list, the node dials it with the peer ID given here, so
+# somebody else at that address is refused.
+#
+# This list only gives a peer ID to an address that was configured. It adds no
+# address of its own. The starting peers are in bootstrap_peers.toml.
+peers = [
+    "/ip4/142.93.32.90/udp/10000/quic/p2p/39963bc09fccdf7a61757dbdf8834631051beb2476414584217ad2a1219added",  # storage-1
+    "/ip4/165.22.193.90/udp/10000/quic/p2p/ee1ef26c5e73312d1eff27b23cc23bf40f53cfbcc418511cd1a61b75e8de5cb5",  # storage-2
+    "/ip4/142.93.96.232/udp/10000/quic/p2p/c2e84f347cab586eb7597040a222621678bd4d28f2e1dc838d35cc6dcff13a19",  # storage-3
+]

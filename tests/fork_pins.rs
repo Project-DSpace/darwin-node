@@ -28,7 +28,9 @@
 //!
 //! And the order a node dials a peer's addresses in, a verified direct address
 //! before a relay, which comes from the vendored saorsa-core, the only one this
-//! lock resolves (`direct_first` below).
+//! lock resolves (`direct_first` below). The same copy accepts a configured
+//! bootstrap address that carries a peer ID only from the peer that proves that
+//! identity (`direct_first` pins its tests too).
 //!
 //! And that a peer reconnecting after a relay closed is answered again, which
 //! comes from the vendored saorsa-transport (`relay_reconnect` below).
@@ -510,6 +512,12 @@ fn a_notice_records_its_class_and_a_fetch_on_that_entry_alone_is_checked() {
 /// so a node that restarts at the same address is dialled again without
 /// waiting out the 30-minute dial-failure cache. Its tests are pinned below
 /// the same way.
+///
+/// The third change: a configured bootstrap address that carries a peer ID is
+/// accepted only when the peer that answers proves that identity, at the start
+/// and when a node that lost every connection dials again, and a refused peer
+/// leaves the routing table. Its tests are pinned below too;
+/// `tests/starting_peer_identity.rs` runs it between real nodes.
 mod direct_first {
     use super::repo_text;
     use saorsa_core::{AddressType, DHTNode, MultiAddr, PeerId};
@@ -573,6 +581,31 @@ mod direct_first {
             "a_restarted_peer_is_dialled_again",
         ],
     )];
+
+    /// The vendored crate's tests of the third change, each of which must
+    /// stay: the comparison of the identities, and a refused peer that stays
+    /// out of the routing table in whichever order the refusal and the
+    /// admission run.
+    const BOOTSTRAP_IDENTITY_TESTS: &[(&str, &[&str])] = &[
+        (
+            "vendor/saorsa-core/src/network.rs",
+            &["cached_bootstrap_identity_must_match_handshake_peer"],
+        ),
+        (
+            "vendor/saorsa-core/src/dht_network_manager.rs",
+            &[
+                "a_refusal_after_the_admission_removes_the_peer",
+                "a_refusal_before_the_admission_keeps_the_peer_out",
+                "a_refused_peer_with_another_connection_stays",
+                "a_closed_second_channel_does_not_keep_a_refused_peer",
+                "a_message_read_after_the_close_does_not_keep_a_refused_peer",
+                "a_message_read_after_the_refusal_does_not_admit_the_peer",
+                "a_refusal_changes_nothing_for_other_peers",
+                "a_wrong_entry_leaves_a_peer_connected_before_at_its_address",
+                "a_candidate_refused_during_revalidation_is_not_admitted",
+            ],
+        ),
+    ];
 
     fn toml_file(path: &str) -> toml::Value {
         toml::from_str(&repo_text(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
@@ -744,6 +777,49 @@ mod direct_first {
                 ours, upstream,
                 "{path}: clear_dial_failures_for_newer_record must be called beside \
                  each call of clear_dial_failures_for_published"
+            );
+        }
+        let test_workflow = repo_text(".github/workflows/test.yml");
+        assert!(
+            test_workflow.contains("run: cargo test --locked -p saorsa-core --lib"),
+            "test.yml no longer runs vendor/saorsa-core's own tests"
+        );
+    }
+
+    #[test]
+    fn the_bootstrap_identity_tests_stay_and_run() {
+        for (path, names) in BOOTSTRAP_IDENTITY_TESTS {
+            let source = repo_text(path);
+            for name in *names {
+                assert!(
+                    source.contains(&format!("fn {name}()")),
+                    "{path} lost {name}, a test of the identity check of a configured \
+                     bootstrap peer (vendor/saorsa-core/VENDORED.md)"
+                );
+            }
+        }
+        // The start and the re-dial of an isolated node both dial through the
+        // function that checks the identity.
+        for (path, caller) in [
+            (
+                "vendor/saorsa-core/src/network.rs",
+                "async fn connect_bootstrap_peers(",
+            ),
+            (
+                "vendor/saorsa-core/src/dht_network_manager.rs",
+                "pub async fn maybe_rebootstrap(",
+            ),
+        ] {
+            let source = repo_text(path).replace("\r\n", "\n");
+            let start = source
+                .find(caller)
+                .unwrap_or_else(|| panic!("{path} lost `{caller}`"));
+            let body = &source[start..];
+            let body = &body[..body.find("\n    }\n").unwrap_or(body.len())];
+            assert!(
+                body.contains(".dial_configured_bootstrap_peers("),
+                "{path}: `{caller}` no longer dials the configured bootstrap peers through \
+                 dial_configured_bootstrap_peers, which checks their identity"
             );
         }
         let test_workflow = repo_text(".github/workflows/test.yml");
@@ -1096,6 +1172,8 @@ const TEST_FILES: &[&str] = &[
     "tests/price_multiplier.rs",
     "tests/record_weight.rs",
     "tests/small_disks.rs",
+    "tests/starting_peer_identity.rs",
+    "tests/starting_peers.rs",
     "tests/storage_scale.rs",
     "tests/test_seams.rs",
     "tests/webrtc_direct_devnet.rs",

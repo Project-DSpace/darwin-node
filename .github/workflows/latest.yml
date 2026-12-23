@@ -395,7 +395,7 @@ jobs:
           fi
           # What the node is built from, and each path's git object at a
           # commit, or none.
-          paths=(src vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)
+          paths=(src resources vendor Cargo.toml Cargo.lock build.rs rust-toolchain rust-toolchain.toml .cargo)
           node_code() {
             local path
             for path in "${paths[@]}"; do
