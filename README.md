@@ -485,8 +485,8 @@ never ran.
   `scripts/test_e2e_listings.sh` runs darwin-client against a local devnet
   of these nodes: weekly in the Test workflow, against its main branch, and
   by hand.
-- **Darwin's starting peers are built in, each with its peer ID** (after
-  ds.23). `resources/bootstrap_peers.toml` lists nodes by address and by host
+- **Darwin's starting peers are built in, each with its peer ID** (from
+  ds.24). `resources/bootstrap_peers.toml` lists nodes by address and by host
   name, and a node adds them to the peers it is given with `--bootstrap`. It
   looks up the names once as it starts, for 3 seconds at most, and leaves out
   a name with no public IPv4 address. A starting peer with a peer ID is
